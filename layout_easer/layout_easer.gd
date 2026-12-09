@@ -28,7 +28,7 @@ const _DebugDrawer := preload("./layout_easer_debug_drawer.gd")
 		_debug_draw = value
 		if _debug_draw: _enable_debug_drawer()
 		else: _disable_debug_drawer()
-			
+
 @warning_ignore_start("UNUSED_PRIVATE_CLASS_VARIABLE")
 @export var _debug_draw_z: int = 4000
 @export var _collapsed_layout_debug_draw_params := DashedOutlineRect.Params.new(
@@ -45,6 +45,11 @@ const _DebugDrawer := preload("./layout_easer_debug_drawer.gd")
 var target_t: float:
 	set(value):
 		target_t = clamp(value, 0, 1)
+
+
+var speed_scale: float = 1.0:
+	set(value):
+		speed_scale = max(value, 0.0)
 
 var _debug_draw_node: _DebugDrawer
 
@@ -97,7 +102,7 @@ func _process(delta: float) -> void:
 
 
 func _step_current_t(delta: float) -> void:
-	var normalized_delta = delta / _transition_time
+	var normalized_delta = (delta * speed_scale) / _transition_time
 
 	var change_sign: int = -1 if target_t < current_t else 1
 	var max_t_change: float = abs(target_t - current_t)
