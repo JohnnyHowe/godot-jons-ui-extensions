@@ -1,8 +1,19 @@
 @tool
-class_name LayoutEaser
-extends Control
 ## Animates a control between collapsed and expanded layout states by interpolating
 ## its position and size over time using a configurable easing curve.
+class_name LayoutEaser
+extends Control
+
+
+enum VisibilityPauseMode {
+	IGNORE_VISIBILITY,
+
+	## Movement only updated when `CanvasItem.visible` is `true`
+	PAUSE_WHEN_SELF_NOT_VISIBLE,
+
+	## Movement only updated when `CanvasItem.is_visible_in_tree()` is `true`
+	PAUSE_WHEN_SELF_NOT_VISIBLE_IN_TREE,
+}
 
 const _DebugDrawer := preload("./layout_easer_debug_drawer.gd")
 
@@ -21,6 +32,16 @@ const _DebugDrawer := preload("./layout_easer_debug_drawer.gd")
 	set(value):
 		current_t = clamp(value, 0, 1)
 
+@export_group("Speed")
+
+## Multiplier on delta time for movement updates.
+## Minimum of zero.
+@export var speed_scale: float = 1.0:
+	set(value):
+		speed_scale = max(value, 0.0)
+
+@export var visibility_pausing: VisibilityPauseMode = VisibilityPauseMode.IGNORE_VISIBILITY
+
 @export_group("Debug")
 @export var _debug_draw: bool = false:
 	set(value):
@@ -29,8 +50,6 @@ const _DebugDrawer := preload("./layout_easer_debug_drawer.gd")
 		if _debug_draw: _enable_debug_drawer()
 		else: _disable_debug_drawer()
 
-@warning_ignore_start("UNUSED_PRIVATE_CLASS_VARIABLE")
-@export var _debug_draw_z: int = 4000
 @export var _collapsed_layout_debug_draw_params := DashedOutlineRect.Params.new(
 	Color.BLUE
 )
@@ -40,16 +59,10 @@ const _DebugDrawer := preload("./layout_easer_debug_drawer.gd")
 @export var _subject_debug_draw_params := DashedOutlineRect.Params.new(
 	Color.WHITE
 )
-@warning_ignore_restore("UNUSED_PRIVATE_CLASS_VARIABLE")
 
 var target_t: float:
 	set(value):
 		target_t = clamp(value, 0, 1)
-
-
-var speed_scale: float = 1.0:
-	set(value):
-		speed_scale = max(value, 0.0)
 
 var _debug_draw_node: _DebugDrawer
 
@@ -98,6 +111,9 @@ func _process(delta: float) -> void:
 	if Engine.is_editor_hint():
 		return
 
+	if _is_paused():
+		return
+
 	_step_current_t(delta)
 
 
@@ -108,6 +124,15 @@ func _step_current_t(delta: float) -> void:
 	var max_t_change: float = abs(target_t - current_t)
 
 	current_t += change_sign * min(max_t_change, normalized_delta)
+
+
+func _is_paused() -> bool:
+	match visibility_pausing:
+		VisibilityPauseMode.PAUSE_WHEN_SELF_NOT_VISIBLE:
+			return not visible
+		VisibilityPauseMode.PAUSE_WHEN_SELF_NOT_VISIBLE_IN_TREE:
+			return not is_visible_in_tree()
+	return false
 
 
 ## Applies the eased interpolation to the subject's position and size.
